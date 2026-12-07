@@ -9,6 +9,7 @@ const tabs = [
   { href: "/keuangan/catat", label: "Kas & Biaya" },
   { href: "/keuangan/jurnal", label: "Jurnal" },
   { href: "/keuangan/buku-besar", label: "Buku Besar" },
+  { href: "/keuangan/mutasi", label: "Mutasi Kas" },
   { href: "/keuangan/laba-rugi", label: "Laba-Rugi" },
   { href: "/keuangan/neraca", label: "Neraca" },
   { href: "/keuangan/rincian", label: "Rincian Biaya" },

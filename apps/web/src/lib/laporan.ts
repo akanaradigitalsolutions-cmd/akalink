@@ -320,3 +320,83 @@ export async function getCashFlow(
     perKas,
   };
 }
+
+export type CashLedgerRow = {
+  tanggal: string;
+  keterangan: string;
+  refType: string | null;
+  debit: number;
+  kredit: number;
+  saldo: number;
+};
+
+export type CashLedger = {
+  kode: string;
+  nama: string;
+  rows: CashLedgerRow[];
+  totalDebit: number;
+  totalKredit: number;
+  saldo: number;
+  minSaldo: number;
+};
+
+/**
+ * Buku mutasi (ledger) satu akun kas: setiap baris jurnal berurutan waktu
+ * dengan SALDO BERJALAN. Dipakai untuk audit — melihat kapan & kenapa saldo
+ * naik/turun, dan tepat di baris mana saldo menjadi minus.
+ */
+export async function getCashLedger(
+  tenantId: string,
+  kode: string,
+): Promise<CashLedger | null> {
+  const db = getDb();
+  const [acc] = await db
+    .select({ id: chartOfAccounts.id, nama: chartOfAccounts.nama })
+    .from(chartOfAccounts)
+    .where(
+      and(eq(chartOfAccounts.tenantId, tenantId), eq(chartOfAccounts.kode, kode)),
+    )
+    .limit(1);
+  if (!acc) return null;
+
+  const lines = await db
+    .select({
+      tanggal: journalEntries.tanggal,
+      keterangan: journalEntries.keterangan,
+      refType: journalEntries.refType,
+      debit: sql<number>`${journalLines.debit}::float8`,
+      kredit: sql<number>`${journalLines.kredit}::float8`,
+    })
+    .from(journalLines)
+    .innerJoin(journalEntries, eq(journalLines.entryId, journalEntries.id))
+    .where(
+      and(
+        eq(journalLines.tenantId, tenantId),
+        eq(journalLines.accountId, acc.id),
+      ),
+    )
+    .orderBy(journalEntries.tanggal, journalEntries.createdAt);
+
+  let saldo = 0;
+  let totalDebit = 0;
+  let totalKredit = 0;
+  let minSaldo = 0;
+  const rows: CashLedgerRow[] = lines.map((l) => {
+    const debit = Math.round(l.debit);
+    const kredit = Math.round(l.kredit);
+    saldo += debit - kredit;
+    totalDebit += debit;
+    totalKredit += kredit;
+    if (saldo < minSaldo) minSaldo = saldo;
+    return {
+      tanggal: l.tanggal.toISOString(),
+      keterangan: l.keterangan,
+      refType: l.refType,
+      debit,
+      kredit,
+      saldo,
+    };
+  });
+
+  return { kode, nama: acc.nama, rows, totalDebit, totalKredit, saldo, minSaldo };
+}
