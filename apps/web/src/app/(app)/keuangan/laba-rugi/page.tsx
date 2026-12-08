@@ -2,18 +2,27 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSessionUser, getTenantIdFromUser } from "@/lib/auth";
 import { getLedger, netByTipe, getLunasRevenue } from "@/lib/reports";
+import { currentMonth, monthRange } from "@/lib/laporan";
 import { formatRupiah } from "@/lib/format";
+import { MonthNav } from "@/components/month-nav";
 import { KeuanganTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Laba-Rugi — AkaLink" };
 
-export default async function LabaRugiPage() {
+export default async function LabaRugiPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bulan?: string }>;
+}) {
   const user = await getSessionUser();
   if (!user) redirect("/masuk");
   const tenantId = getTenantIdFromUser(user);
-  const rows = tenantId ? await getLedger(tenantId) : [];
+  const sp = await searchParams;
+  const mr = monthRange(sp.bulan ?? "");
+  const canNext = mr.ym < currentMonth();
+  const rows = tenantId ? await getLedger(tenantId, mr.dari, mr.sampai) : [];
   const rev = tenantId
-    ? await getLunasRevenue(tenantId)
+    ? await getLunasRevenue(tenantId, mr.dari, mr.sampai)
     : { bruto: 0, diskon: 0, net: 0 };
 
   // Pendapatan basis kas: hanya transaksi Lunas (uang yang sudah diterima).
@@ -34,11 +43,19 @@ export default async function LabaRugiPage() {
           Keuangan — Laba-Rugi
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Pendapatan hanya dari transaksi <b>Lunas</b> (uang yang sudah
-          diterima) dikurangi beban.
+          Per bulan. Pendapatan hanya dari transaksi <b>Lunas</b> (uang yang
+          sudah diterima) dikurangi beban bulan tersebut.
         </p>
       </div>
       <KeuanganTabs />
+
+      <MonthNav
+        basePath="/keuangan/laba-rugi"
+        label={mr.label}
+        prev={mr.prev}
+        next={mr.next}
+        canNext={canNext}
+      />
 
       <div className="flex flex-col gap-4">
         <Section title="Pendapatan" items={pendapatan.items} total={pendapatan.total} />
