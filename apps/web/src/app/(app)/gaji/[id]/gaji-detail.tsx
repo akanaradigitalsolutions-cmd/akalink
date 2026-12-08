@@ -218,6 +218,7 @@ function PayrollPanel({ detail }: { detail: EmployeeGajiDetail }) {
     detail.cycle.nextPayDate ?? todayStr(),
   );
   const [gajiPokok, setGajiPokok] = useState(String(detail.employee.gaji || ""));
+  const [bonus, setBonus] = useState("");
   const [akun, setAkun] = useState<"1.1.02" | "1.1.04">("1.1.02");
   const [catatan, setCatatan] = useState("");
   const [msg, setMsg] = useState<{ ok?: boolean; text: string }>();
@@ -239,13 +240,16 @@ function PayrollPanel({ detail }: { detail: EmployeeGajiDetail }) {
     0,
   );
   const pokok = Number(gajiPokok) || 0;
-  const bersih = Math.max(0, pokok - totalPotong);
-  const lebih = totalPotong > pokok;
+  const bonusNum = Number(bonus) || 0;
+  const bruto = pokok + bonusNum;
+  const bersih = Math.max(0, bruto - totalPotong);
+  const lebih = totalPotong > bruto;
 
   function proses() {
     setMsg(undefined);
     if (pokok <= 0) return setMsg({ text: "Gaji pokok tidak valid." });
-    if (lebih) return setMsg({ text: "Potongan kasbon melebihi gaji pokok." });
+    if (lebih)
+      return setMsg({ text: "Potongan kasbon melebihi gaji pokok + bonus." });
     const potongan = outstanding
       .filter((a) => pilih[a.id] && (Number(potong[a.id]) || 0) > 0)
       .map((a) => ({ advanceId: a.id, jumlah: Math.min(Number(potong[a.id]) || 0, a.sisa) }));
@@ -254,12 +258,14 @@ function PayrollPanel({ detail }: { detail: EmployeeGajiDetail }) {
         employeeId: detail.employee.id,
         tanggalBayar,
         gajiPokok: pokok,
+        bonus: bonusNum,
         potongan,
         akun,
         catatan,
       });
       if (res.ok) {
         setMsg({ ok: true, text: "Gaji berhasil diproses ✓" });
+        setBonus("");
         setCatatan("");
         setOpen(false);
         router.refresh();
@@ -313,6 +319,17 @@ function PayrollPanel({ detail }: { detail: EmployeeGajiDetail }) {
             </label>
           </div>
 
+          <label className="text-xs text-slate-500">
+            Bonus / tunjangan (opsional)
+            <input
+              value={bonus}
+              onChange={(e) => setBonus(e.target.value.replace(/[^0-9]/g, ""))}
+              inputMode="numeric"
+              placeholder="0"
+              className={`${inputCls} mt-1 block w-full text-right`}
+            />
+          </label>
+
           {/* Potongan kasbon */}
           <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-700 dark:bg-slate-900">
             <p className="mb-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
@@ -360,6 +377,9 @@ function PayrollPanel({ detail }: { detail: EmployeeGajiDetail }) {
           {/* Ringkasan hitung */}
           <div className="rounded-xl bg-white p-3 text-sm dark:bg-slate-900">
             <Line label="Gaji pokok" value={formatRupiah(pokok)} />
+            {bonusNum > 0 && (
+              <Line label="Bonus" value={`+ ${formatRupiah(bonusNum)}`} />
+            )}
             <Line label="Potongan kasbon" value={`− ${formatRupiah(totalPotong)}`} tone="amber" />
             <div className="mt-2 flex items-center justify-between border-t border-slate-200 pt-2 dark:border-slate-700">
               <span className="font-semibold text-slate-900 dark:text-white">
@@ -443,6 +463,7 @@ function PayrollHistory({ detail }: { detail: EmployeeGajiDetail }) {
               <th className="px-3 py-2 text-left font-medium">Tgl Bayar</th>
               <th className="px-3 py-2 text-left font-medium">Periode</th>
               <th className="px-3 py-2 text-right font-medium">Pokok</th>
+              <th className="px-3 py-2 text-right font-medium">Bonus</th>
               <th className="px-3 py-2 text-right font-medium">Potong</th>
               <th className="px-3 py-2 text-right font-medium">Bersih</th>
               <th className="px-3 py-2 text-left font-medium">Sumber</th>
@@ -460,6 +481,9 @@ function PayrollHistory({ detail }: { detail: EmployeeGajiDetail }) {
                 </td>
                 <td className="px-3 py-2 text-right text-slate-700 dark:text-slate-200">
                   {formatRupiah(p.gajiPokok)}
+                </td>
+                <td className="px-3 py-2 text-right text-green-600 dark:text-green-400">
+                  {p.bonus > 0 ? formatRupiah(p.bonus) : "—"}
                 </td>
                 <td className="px-3 py-2 text-right text-amber-600 dark:text-amber-400">
                   {p.potonganKasbon > 0 ? formatRupiah(p.potonganKasbon) : "—"}
