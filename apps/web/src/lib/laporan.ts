@@ -24,6 +24,41 @@ export function ymdInTz(d: Date): string {
   }).format(d);
 }
 
+/** Bulan "YYYY-MM" saat ini menurut zona waktu aplikasi. */
+export function currentMonth(): string {
+  return ymdInTz(new Date()).slice(0, 7);
+}
+
+/** Rentang & label satu bulan "YYYY-MM" (plus bulan sebelum/berikutnya). */
+export function monthRange(ym: string): {
+  ym: string;
+  dari: string;
+  sampai: string;
+  label: string;
+  prev: string;
+  next: string;
+} {
+  const m = /^\d{4}-\d{2}$/.test(ym) ? ym : currentMonth();
+  const [y, mo] = m.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(y, mo, 0)).getUTCDate();
+  const dari = `${m}-01`;
+  const sampai = `${m}-${String(lastDay).padStart(2, "0")}`;
+  const pad = (d: Date) =>
+    `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
+  const label = new Intl.DateTimeFormat("id-ID", {
+    month: "long",
+    year: "numeric",
+  }).format(new Date(Date.UTC(y, mo - 1, 15)));
+  return {
+    ym: m,
+    dari,
+    sampai,
+    label,
+    prev: pad(new Date(Date.UTC(y, mo - 2, 1))),
+    next: pad(new Date(Date.UTC(y, mo, 1))),
+  };
+}
+
 function startInstant(ymd: string): Date {
   return new Date(`${ymd}T00:00:00.000${TZ_OFFSET}`);
 }
