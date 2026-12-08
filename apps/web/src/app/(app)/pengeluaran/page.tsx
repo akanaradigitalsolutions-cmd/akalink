@@ -7,8 +7,9 @@ import {
 } from "@/lib/auth";
 import { getExpensePicker } from "@/lib/expense";
 import { getPengeluaran } from "@/lib/journal";
-import { formatRupiah, formatDateTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import { PengeluaranForm } from "./pengeluaran-form";
+import { PengeluaranList } from "./pengeluaran-list";
 
 export const metadata: Metadata = { title: "Pengeluaran — AkaLink" };
 
@@ -41,31 +42,22 @@ export default async function PengeluaranPage() {
         <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
           Pengeluaran Terbaru
         </h2>
-        {terbaru.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-12 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
-            Belum ada pengeluaran. Catat pengeluaran pertama di atas.
-          </div>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {terbaru.map((p) => (
-              <li
-                key={p.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900"
-              >
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
-                    {p.keterangan}
-                  </p>
-                  <p className="truncate text-xs text-slate-400">
-                    {p.kategori} · {p.kas} · {formatDateTime(p.tanggal)}
-                  </p>
-                </div>
-                <span className="shrink-0 text-sm font-semibold text-slate-900 dark:text-white">
-                  {formatRupiah(p.jumlah)}
-                </span>
-              </li>
-            ))}
-          </ul>
+        <PengeluaranList
+          items={terbaru.map((p) => ({
+            id: p.id,
+            keterangan: p.keterangan,
+            kategori: p.kategori,
+            kas: p.kas,
+            jumlah: p.jumlah,
+            tanggalLabel: formatDateTime(p.tanggal),
+          }))}
+          canManage={canAdd}
+        />
+        {canAdd && (
+          <p className="mt-2 text-xs text-slate-400">
+            Sebagai pemilik, Anda bisa <b>Revisi jumlah</b> atau <b>Hapus</b>{" "}
+            pengeluaran yang salah input — saldo kas otomatis dikoreksi.
+          </p>
         )}
       </div>
     </div>
