@@ -13,12 +13,21 @@ export function RevenueChart({
   monthly: RevenuePoint[];
 }) {
   const [mode, setMode] = useState<"hari" | "bulan">("hari");
+  // Batang yang dipilih (ketuk). null = periode terkini (batang terakhir).
+  const [sel, setSel] = useState<number | null>(null);
   const data = mode === "hari" ? daily : monthly;
 
   const max = Math.max(1, ...data.map((d) => d.omzet));
   const total = data.reduce((s, d) => s + d.omzet, 0);
-  const curIdx = data.length - 1;
+  const lastIdx = data.length - 1;
+  const curIdx = sel === null ? lastIdx : Math.min(Math.max(sel, 0), lastIdx);
   const curValue = data[curIdx]?.omzet ?? 0;
+  const curLabel =
+    curIdx === lastIdx
+      ? mode === "hari"
+        ? "Hari ini"
+        : "Bulan ini"
+      : (data[curIdx]?.label ?? "");
 
   // Geometri
   const W = 700;
@@ -45,19 +54,29 @@ export function RevenueChart({
 
         <div className="flex items-center gap-4">
           <div className="text-right">
-            <p className="text-xs text-slate-400">
-              {mode === "hari" ? "Hari ini" : "Bulan ini"}
-            </p>
+            <p className="text-xs text-slate-400">{curLabel}</p>
             <p className="text-lg font-bold text-brand-600 dark:text-brand-400">
               {formatRupiah(curValue)}
             </p>
           </div>
           {/* Pengalih Harian / Bulanan */}
           <div className="inline-flex rounded-lg border border-slate-200 p-0.5 dark:border-slate-700">
-            <ToggleBtn active={mode === "hari"} onClick={() => setMode("hari")}>
+            <ToggleBtn
+              active={mode === "hari"}
+              onClick={() => {
+                setMode("hari");
+                setSel(null);
+              }}
+            >
               Harian
             </ToggleBtn>
-            <ToggleBtn active={mode === "bulan"} onClick={() => setMode("bulan")}>
+            <ToggleBtn
+              active={mode === "bulan"}
+              onClick={() => {
+                setMode("bulan");
+                setSel(null);
+              }}
+            >
               Bulanan
             </ToggleBtn>
           </div>
@@ -77,7 +96,11 @@ export function RevenueChart({
             const y = padT + (chartH - h);
             const isCur = i === curIdx;
             return (
-              <g key={`${mode}-${i}`}>
+              <g
+                key={`${mode}-${i}`}
+                onClick={() => setSel(i)}
+                className="cursor-pointer"
+              >
                 <title>{`${d.label} — ${formatRupiah(d.omzet)}`}</title>
                 <rect
                   x={x}
@@ -116,6 +139,10 @@ export function RevenueChart({
           })}
         </svg>
       </div>
+      <p className="mt-2 text-center text-[11px] text-slate-400">
+        Ketuk batang untuk melihat omzet{" "}
+        {mode === "hari" ? "per hari" : "per bulan"}.
+      </p>
     </section>
   );
 }
