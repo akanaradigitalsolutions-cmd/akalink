@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
 import {
   getDb,
   chartOfAccounts,
@@ -252,8 +252,12 @@ export type RincianGroup = {
  */
 export async function getPengeluaranRincian(
   tenantId: string,
+  dari?: string,
+  sampai?: string,
 ): Promise<RincianGroup[]> {
   const db = getDb();
+  const start = dari ? new Date(`${dari}T00:00:00.000+08:00`) : undefined;
+  const end = sampai ? new Date(`${sampai}T23:59:59.999+08:00`) : undefined;
   const rows = await db
     .select({
       keterangan: journalEntries.keterangan,
@@ -272,6 +276,8 @@ export async function getPengeluaranRincian(
         eq(journalEntries.tenantId, tenantId),
         eq(journalEntries.refType, "pengeluaran"),
         sql`${journalLines.debit} > 0`,
+        start ? gte(journalEntries.tanggal, start) : undefined,
+        end ? lte(journalEntries.tanggal, end) : undefined,
       ),
     );
 
