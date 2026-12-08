@@ -94,7 +94,9 @@ export default async function ArusKasPage({
         </div>
       </div>
 
-      {cf.masuk.length === 0 && cf.keluar.length === 0 ? (
+      {cf.masuk.length === 0 &&
+      cf.keluar.length === 0 &&
+      cf.pemindahan.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900">
           Belum ada pergerakan kas pada periode ini.
         </div>
@@ -112,6 +114,39 @@ export default async function ArusKasPage({
             rows={cf.keluar}
             total={cf.keluarTotal}
           />
+        </section>
+      )}
+
+      {cf.pemindahan.length > 0 && (
+        <section className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-400">
+              Pemindahan Antar Kas
+            </h2>
+            <span className="text-sm font-bold text-slate-500">
+              {formatRupiah(cf.pemindahanTotal)}
+            </span>
+          </div>
+          <ul className="flex flex-col gap-2">
+            {cf.pemindahan.map((r) => (
+              <li
+                key={r.kategori}
+                className="flex items-center justify-between text-sm"
+              >
+                <span className="text-slate-700 dark:text-slate-200">
+                  {r.kategori}
+                </span>
+                <span className="font-medium text-slate-900 dark:text-white">
+                  {formatRupiah(r.nilai)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-3 text-xs text-slate-400">
+            Mis. setor tunai ke bank. Hanya memindahkan uang antar akun kas —
+            tidak menambah/mengurangi total kas, jadi tidak dihitung sebagai Kas
+            Masuk/Keluar.
+          </p>
         </section>
       )}
 
@@ -159,9 +194,9 @@ export default async function ArusKasPage({
       </section>
 
       <p className="text-center text-xs text-slate-400">
-        Arus kas dihitung dari mutasi akun kas &amp; bank di jurnal (pelunasan,
-        pengeluaran, modal, prive, transfer). Transfer antar kas tampil di kedua
-        sisi namun tidak mengubah total kas.
+        Kas Masuk/Keluar hanya menghitung uang yang benar-benar masuk/keluar
+        bisnis. Pemindahan antar akun kas (mis. setor bank) ditampilkan terpisah
+        karena hanya memindah uang — tidak mengubah total kas.
       </p>
     </div>
   );
