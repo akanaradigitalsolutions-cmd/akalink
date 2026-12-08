@@ -978,6 +978,8 @@ export const payrollRuns = pgTable(
     periodeAkhir: date("periode_akhir"),
     tanggalBayar: date("tanggal_bayar").notNull(),
     gajiPokok: integer("gaji_pokok").notNull(),
+    // Bonus/tunjangan (opsional) — bagian dari beban gaji & gaji bersih.
+    bonus: integer("bonus").notNull().default(0),
     potonganKasbon: integer("potongan_kasbon").notNull().default(0),
     gajiBersih: integer("gaji_bersih").notNull(),
     // Sumber dana pembayaran: "1.1.02" Kas Outlet | "1.1.04" Bank.

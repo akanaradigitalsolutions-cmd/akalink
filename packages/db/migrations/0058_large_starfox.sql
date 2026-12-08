@@ -1,0 +1,1 @@
+ALTER TABLE "payroll_runs" ADD COLUMN "bonus" integer DEFAULT 0 NOT NULL;

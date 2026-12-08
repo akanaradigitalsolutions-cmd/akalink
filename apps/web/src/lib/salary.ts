@@ -126,6 +126,7 @@ export type PayrollHistoryRow = {
   periodeMulai: string | null;
   periodeAkhir: string | null;
   gajiPokok: number;
+  bonus: number;
   potonganKasbon: number;
   gajiBersih: number;
   akun: string;
@@ -257,6 +258,7 @@ export async function getEmployeeGajiDetail(
       periodeMulai: payrollRuns.periodeMulai,
       periodeAkhir: payrollRuns.periodeAkhir,
       gajiPokok: payrollRuns.gajiPokok,
+      bonus: payrollRuns.bonus,
       potonganKasbon: payrollRuns.potonganKasbon,
       gajiBersih: payrollRuns.gajiBersih,
       akun: payrollRuns.akun,
@@ -279,6 +281,7 @@ export async function getEmployeeGajiDetail(
     periodeMulai: p.periodeMulai,
     periodeAkhir: p.periodeAkhir,
     gajiPokok: p.gajiPokok,
+    bonus: p.bonus,
     potonganKasbon: p.potonganKasbon,
     gajiBersih: p.gajiBersih,
     akun: p.akun,

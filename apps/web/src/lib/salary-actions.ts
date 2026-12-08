@@ -257,6 +257,7 @@ export async function runPayroll(input: {
   employeeId: string;
   tanggalBayar: string;
   gajiPokok: number | string;
+  bonus?: number | string;
   potongan?: { advanceId: string; jumlah: number | string }[];
   akun?: "1.1.02" | "1.1.04";
   catatan?: string;
@@ -268,6 +269,9 @@ export async function runPayroll(input: {
   if (!tgl) return { ok: false, error: "Tanggal bayar tidak valid." };
   const gajiPokok = Math.max(0, Math.floor(Number(input.gajiPokok) || 0));
   if (gajiPokok <= 0) return { ok: false, error: "Gaji pokok tidak valid." };
+  const bonus = Math.max(0, Math.floor(Number(input.bonus) || 0));
+  // Bruto = gaji pokok + bonus (keduanya beban gaji & dibayarkan).
+  const bruto = gajiPokok + bonus;
 
   await seedDefaultCoaIfEmpty(c.tenantId);
   await ensureCoaAccount(c.tenantId, AKUN_PIUTANG_KARYAWAN);
@@ -307,12 +311,12 @@ export async function runPayroll(input: {
     if (j > 0) potong.push({ adv, jumlah: j });
   }
   const potonganKasbon = potong.reduce((s, p) => s + p.jumlah, 0);
-  if (potonganKasbon > gajiPokok)
+  if (potonganKasbon > bruto)
     return {
       ok: false,
-      error: "Total potongan kasbon melebihi gaji pokok.",
+      error: "Total potongan kasbon melebihi gaji pokok + bonus.",
     };
-  const gajiBersih = gajiPokok - potonganKasbon;
+  const gajiBersih = bruto - potonganKasbon;
 
   const tglStr = tgl.toISOString().slice(0, 10);
   const periode = periodeForPayDate(tglStr);
@@ -328,6 +332,7 @@ export async function runPayroll(input: {
           periodeAkhir: periode.akhir,
           tanggalBayar: tglStr,
           gajiPokok,
+          bonus,
           potonganKasbon,
           gajiBersih,
           akun,
@@ -363,7 +368,7 @@ export async function runPayroll(input: {
 
       // Jurnal gabungan penggajian.
       const lines: { kode: string; debit?: number; kredit?: number }[] = [
-        { kode: AKUN_BEBAN_GAJI, debit: gajiPokok },
+        { kode: AKUN_BEBAN_GAJI, debit: bruto },
       ];
       if (potonganKasbon > 0)
         lines.push({ kode: AKUN_PIUTANG_KARYAWAN, kredit: potonganKasbon });
