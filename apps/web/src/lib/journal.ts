@@ -179,8 +179,12 @@ export type PengeluaranRow = {
 export async function getPengeluaran(
   tenantId: string,
   limit = 30,
+  dari?: string,
+  sampai?: string,
 ): Promise<PengeluaranRow[]> {
   const db = getDb();
+  const start = dari ? new Date(`${dari}T00:00:00.000+08:00`) : undefined;
+  const end = sampai ? new Date(`${sampai}T23:59:59.999+08:00`) : undefined;
   const entries = await db
     .select({
       id: journalEntries.id,
@@ -192,6 +196,8 @@ export async function getPengeluaran(
       and(
         eq(journalEntries.tenantId, tenantId),
         eq(journalEntries.refType, "pengeluaran"),
+        start ? gte(journalEntries.tanggal, start) : undefined,
+        end ? lte(journalEntries.tanggal, end) : undefined,
       ),
     )
     .orderBy(desc(journalEntries.tanggal), desc(journalEntries.createdAt))

@@ -7,22 +7,32 @@ import {
 } from "@/lib/auth";
 import { getExpensePicker } from "@/lib/expense";
 import { getPengeluaran } from "@/lib/journal";
+import { currentMonth, monthRange } from "@/lib/laporan";
 import { formatDateTime } from "@/lib/format";
+import { MonthNav } from "@/components/month-nav";
 import { PengeluaranForm } from "./pengeluaran-form";
 import { PengeluaranList } from "./pengeluaran-list";
 
 export const metadata: Metadata = { title: "Pengeluaran — AkaLink" };
 
-export default async function PengeluaranPage() {
+export default async function PengeluaranPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ bulan?: string }>;
+}) {
   const user = await getSessionUser();
   if (!user) redirect("/masuk");
   const tenantId = getTenantIdFromUser(user);
   if (!tenantId) redirect("/masuk");
 
+  const sp = await searchParams;
+  const mr = monthRange(sp.bulan ?? "");
+  const canNext = mr.ym < currentMonth();
+
   const { groups, kas } = await getExpensePicker(tenantId);
   const canAdd = getRoleFromUser(user) === "owner";
 
-  const terbaru = await getPengeluaran(tenantId, 30);
+  const terbaru = await getPengeluaran(tenantId, 500, mr.dari, mr.sampai);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -40,8 +50,17 @@ export default async function PengeluaranPage() {
 
       <div>
         <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
-          Pengeluaran Terbaru
+          Pengeluaran — {mr.label}
         </h2>
+        <div className="mb-3">
+          <MonthNav
+            basePath="/pengeluaran"
+            label={mr.label}
+            prev={mr.prev}
+            next={mr.next}
+            canNext={canNext}
+          />
+        </div>
         <PengeluaranList
           items={terbaru.map((p) => ({
             id: p.id,
