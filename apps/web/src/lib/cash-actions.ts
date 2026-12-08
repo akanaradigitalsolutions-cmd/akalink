@@ -2,8 +2,12 @@
 
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
-import { getDb, cashMovements, employees } from "@akalink/db";
-import { getSessionUser, getTenantIdFromUser } from "@/lib/auth";
+import { getDb, cashMovements, employees, journalEntries } from "@akalink/db";
+import {
+  getSessionUser,
+  getTenantIdFromUser,
+  getRoleFromUser,
+} from "@/lib/auth";
 import { getActiveOutlet } from "@/lib/outlets";
 import { seedDefaultCoaIfEmpty } from "@/lib/coa";
 import { postJournal } from "@/lib/journal";
@@ -110,5 +114,62 @@ export async function recordCashMovement(input: {
 
   revalidatePath("/kas");
   revalidatePath("/dashboard");
+  return { ok: true };
+}
+
+/**
+ * Hapus/koreksi satu pemindahan kas (setor_bank / ambil_owner / kas_masuk).
+ * Membalik jurnalnya → saldo kas (& bank/prive/modal) kembali seperti sebelum
+ * dicatat, lalu hapus barisnya. Hanya pemilik.
+ */
+export async function deleteCashMovement(id: string): Promise<CashResult> {
+  const user = await getSessionUser();
+  const tenantId = getTenantIdFromUser(user);
+  if (!user || !tenantId) return { ok: false, error: "Sesi tidak valid." };
+  if (getRoleFromUser(user) !== "owner")
+    return {
+      ok: false,
+      error: "Hanya pemilik yang dapat menghapus pemindahan kas.",
+    };
+
+  const db = getDb();
+  const [mv] = await db
+    .select({ id: cashMovements.id })
+    .from(cashMovements)
+    .where(and(eq(cashMovements.id, id), eq(cashMovements.tenantId, tenantId)))
+    .limit(1);
+  if (!mv) return { ok: false, error: "Data pemindahan tidak ditemukan." };
+
+  try {
+    await db.transaction(async (tx) => {
+      // Balik jurnal (refType="kas_movement", refId=id) → saldo kas kembali.
+      await tx
+        .delete(journalEntries)
+        .where(
+          and(
+            eq(journalEntries.tenantId, tenantId),
+            eq(journalEntries.refType, "kas_movement"),
+            eq(journalEntries.refId, id),
+          ),
+        );
+      await tx
+        .delete(cashMovements)
+        .where(
+          and(eq(cashMovements.id, id), eq(cashMovements.tenantId, tenantId)),
+        );
+    });
+  } catch (e) {
+    return {
+      ok: false,
+      error: e instanceof Error ? e.message : "Gagal menghapus.",
+    };
+  }
+
+  revalidatePath("/kas");
+  revalidatePath("/dashboard");
+  revalidatePath("/keuangan/mutasi");
+  revalidatePath("/keuangan/buku-besar");
+  revalidatePath("/keuangan/neraca");
+  revalidatePath("/laporan/arus-kas");
   return { ok: true };
 }

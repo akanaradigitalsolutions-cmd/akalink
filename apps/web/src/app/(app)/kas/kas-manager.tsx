@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatRupiah, formatDateTime } from "@/lib/format";
 import Link from "next/link";
-import { recordCashMovement } from "@/lib/cash-actions";
+import { recordCashMovement, deleteCashMovement } from "@/lib/cash-actions";
 import type { CashMovementRow, BankAccount } from "@/lib/cash";
 
 const TIPE_META: Record<
@@ -38,8 +38,26 @@ export function KasManager({
   const [tujuan, setTujuan] = useState("");
   const [catatan, setCatatan] = useState("");
   const [msg, setMsg] = useState<{ ok?: boolean; text: string }>();
+  const [delPending, startDel] = useTransition();
 
   const amt = Number(jumlah) || 0;
+
+  function hapusMovement(m: CashMovementRow) {
+    const meta = TIPE_META[m.tipe];
+    if (
+      !confirm(
+        `Hapus "${meta.label}" ${formatRupiah(
+          m.jumlah,
+        )}? Saldo kas akan dikembalikan seperti sebelum dicatat.`,
+      )
+    )
+      return;
+    startDel(async () => {
+      const res = await deleteCashMovement(m.id);
+      if (res.ok) router.refresh();
+      else alert(res.error);
+    });
+  }
 
   function simpan() {
     setMsg(undefined);
@@ -201,9 +219,20 @@ export function KasManager({
                       {m.catatan ? ` · ${m.catatan}` : ""}
                     </p>
                   </div>
-                  <p className={`shrink-0 text-sm font-semibold ${meta.masuk ? "text-green-600 dark:text-green-400" : "text-slate-700 dark:text-slate-200"}`}>
-                    {meta.masuk ? "+" : "−"}{formatRupiah(m.jumlah)}
-                  </p>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <p className={`text-sm font-semibold ${meta.masuk ? "text-green-600 dark:text-green-400" : "text-slate-700 dark:text-slate-200"}`}>
+                      {meta.masuk ? "+" : "−"}{formatRupiah(m.jumlah)}
+                    </p>
+                    {isOwner && (
+                      <button
+                        onClick={() => hapusMovement(m)}
+                        disabled={delPending}
+                        className="text-xs font-medium text-slate-400 transition hover:text-red-600 disabled:opacity-60"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
                 </div>
               );
             })}

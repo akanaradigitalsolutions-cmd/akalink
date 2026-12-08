@@ -174,6 +174,10 @@ export type CashFlow = {
   keluar: { kategori: string; nilai: number }[];
   masukTotal: number;
   keluarTotal: number;
+  // Pemindahan antar akun kas (mis. setor bank Kas Outlet → Bank). Bukan kas
+  // masuk/keluar bisnis — tidak mengubah total kas, jadi dipisah.
+  pemindahan: { kategori: string; nilai: number }[];
+  pemindahanTotal: number;
   net: number;
   saldoAkhir: number;
   perKas: {
@@ -265,21 +269,34 @@ export async function getCashFlow(
 
   const masukMap = new Map<string, number>();
   const keluarMap = new Map<string, number>();
+  const pemindahanMap = new Map<string, number>();
   const perKasMov = new Map<string, { masuk: number; keluar: number }>();
 
   for (const ls of byEntry.values()) {
     for (const l of ls) {
       if (!kasIds.has(l.accountId)) continue;
       const lawan = ls.find((x) => x.accountId !== l.accountId);
+      const lawanIsKas = lawan ? kasIds.has(lawan.accountId) : false;
       const label = lawan?.nama ?? "Lainnya";
       const mov = perKasMov.get(l.accountId) ?? { masuk: 0, keluar: 0 };
       if (l.debit > 0) {
-        masukMap.set(label, (masukMap.get(label) ?? 0) + l.debit);
         mov.masuk += l.debit;
+        if (lawanIsKas) {
+          // Pemindahan antar kas (mis. setor bank): catat SEKALI di sisi
+          // penerima, arah "sumber → tujuan". Bukan kas masuk bisnis.
+          const arah = `${label} → ${l.nama}`;
+          pemindahanMap.set(arah, (pemindahanMap.get(arah) ?? 0) + l.debit);
+        } else {
+          masukMap.set(label, (masukMap.get(label) ?? 0) + l.debit);
+        }
       }
       if (l.kredit > 0) {
-        keluarMap.set(label, (keluarMap.get(label) ?? 0) + l.kredit);
         mov.keluar += l.kredit;
+        // Sisi pengirim pemindahan antar kas tidak dihitung lagi (hindari dobel
+        // & agar tidak tampil sebagai "Kas Keluar").
+        if (!lawanIsKas) {
+          keluarMap.set(label, (keluarMap.get(label) ?? 0) + l.kredit);
+        }
       }
       perKasMov.set(l.accountId, mov);
     }
@@ -293,6 +310,10 @@ export async function getCashFlow(
     .sort((a, b) => b.nilai - a.nilai);
   const masukTotal = masuk.reduce((s, x) => s + x.nilai, 0);
   const keluarTotal = keluar.reduce((s, x) => s + x.nilai, 0);
+  const pemindahan = [...pemindahanMap.entries()]
+    .map(([kategori, nilai]) => ({ kategori, nilai }))
+    .sort((a, b) => b.nilai - a.nilai);
+  const pemindahanTotal = pemindahan.reduce((s, x) => s + x.nilai, 0);
   const net = masukTotal - keluarTotal;
 
   const perKas = kasRows.map((k) => {
@@ -315,6 +336,8 @@ export async function getCashFlow(
     keluar,
     masukTotal,
     keluarTotal,
+    pemindahan,
+    pemindahanTotal,
     net,
     saldoAkhir: saldoAwal + net,
     perKas,
