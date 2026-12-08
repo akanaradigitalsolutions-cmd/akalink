@@ -1,10 +1,11 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, gte, lte, sql } from "drizzle-orm";
 import {
   getDb,
   chartOfAccounts,
   journalLines,
+  journalEntries,
   transactions,
 } from "@akalink/db";
 
@@ -19,8 +20,14 @@ export type LedgerRow = {
 };
 
 /** Ringkasan buku besar: total debit/kredit & saldo per akun (yang bergerak). */
-export async function getLedger(tenantId: string): Promise<LedgerRow[]> {
+export async function getLedger(
+  tenantId: string,
+  dari?: string,
+  sampai?: string,
+): Promise<LedgerRow[]> {
   const db = getDb();
+  const start = dari ? new Date(`${dari}T00:00:00.000+08:00`) : undefined;
+  const end = sampai ? new Date(`${sampai}T23:59:59.999+08:00`) : undefined;
   const rows = await db
     .select({
       kode: chartOfAccounts.kode,
@@ -35,7 +42,14 @@ export async function getLedger(tenantId: string): Promise<LedgerRow[]> {
       chartOfAccounts,
       eq(journalLines.accountId, chartOfAccounts.id),
     )
-    .where(eq(journalLines.tenantId, tenantId))
+    .innerJoin(journalEntries, eq(journalLines.entryId, journalEntries.id))
+    .where(
+      and(
+        eq(journalLines.tenantId, tenantId),
+        start ? gte(journalEntries.tanggal, start) : undefined,
+        end ? lte(journalEntries.tanggal, end) : undefined,
+      ),
+    )
     .groupBy(
       chartOfAccounts.kode,
       chartOfAccounts.nama,
@@ -57,8 +71,12 @@ export async function getLedger(tenantId: string): Promise<LedgerRow[]> {
  */
 export async function getLunasRevenue(
   tenantId: string,
+  dari?: string,
+  sampai?: string,
 ): Promise<{ bruto: number; diskon: number; net: number }> {
   const db = getDb();
+  const start = dari ? new Date(`${dari}T00:00:00.000+08:00`) : undefined;
+  const end = sampai ? new Date(`${sampai}T23:59:59.999+08:00`) : undefined;
   const [row] = await db
     .select({
       subtotal: sql<number>`coalesce(sum(${transactions.subtotal}),0)::float8`,
@@ -70,6 +88,8 @@ export async function getLunasRevenue(
       and(
         eq(transactions.tenantId, tenantId),
         eq(transactions.statusPembayaran, "lunas"),
+        start ? gte(transactions.orderDiterima, start) : undefined,
+        end ? lte(transactions.orderDiterima, end) : undefined,
       ),
     );
   const bruto = Math.round((row?.subtotal ?? 0) + (row?.express ?? 0));

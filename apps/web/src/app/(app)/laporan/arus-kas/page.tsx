@@ -1,25 +1,17 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getSessionUser, getTenantIdFromUser } from "@/lib/auth";
-import { getCashFlow, presetRange, normalizeYmd } from "@/lib/laporan";
+import { getCashFlow, currentMonth, monthRange } from "@/lib/laporan";
 import { formatRupiah } from "@/lib/format";
-import { PeriodPicker } from "../period-picker";
+import { MonthNav } from "@/components/month-nav";
 import { LaporanTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Arus Kas — AkaLink" };
 
-function labelHari(ymd: string): string {
-  const d = new Date(`${ymd}T12:00:00`);
-  return new Intl.DateTimeFormat("id-ID", {
-    day: "numeric",
-    month: "short",
-  }).format(d);
-}
-
 export default async function ArusKasPage({
   searchParams,
 }: {
-  searchParams: Promise<{ preset?: string; dari?: string; sampai?: string }>;
+  searchParams: Promise<{ bulan?: string }>;
 }) {
   const user = await getSessionUser();
   if (!user) redirect("/masuk");
@@ -27,13 +19,10 @@ export default async function ArusKasPage({
   if (!tenantId) redirect("/masuk");
 
   const sp = await searchParams;
-  const isCustom = !!(sp.dari || sp.sampai);
-  const preset = sp.preset ?? (isCustom ? "" : "bulan");
-  const base = presetRange(preset || "bulan");
-  const dari = normalizeYmd(sp.dari, base.dari);
-  const sampai = normalizeYmd(sp.sampai, base.sampai);
+  const mr = monthRange(sp.bulan ?? "");
+  const canNext = mr.ym < currentMonth();
 
-  const cf = await getCashFlow(tenantId, dari, sampai);
+  const cf = await getCashFlow(tenantId, mr.dari, mr.sampai);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -42,17 +31,18 @@ export default async function ArusKasPage({
           Laporan Arus Kas
         </h1>
         <p className="text-sm text-slate-500 dark:text-slate-400">
-          Periode {labelHari(dari)} – {labelHari(sampai)}
+          Laporan per bulan — {mr.label}
         </p>
       </div>
 
       <LaporanTabs />
 
-      <PeriodPicker
-        dari={dari}
-        sampai={sampai}
-        preset={preset}
+      <MonthNav
         basePath="/laporan/arus-kas"
+        label={mr.label}
+        prev={mr.prev}
+        next={mr.next}
+        canNext={canNext}
       />
 
       {/* KPI */}

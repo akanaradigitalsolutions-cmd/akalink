@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getSessionUser, getTenantIdFromUser } from "@/lib/auth";
 import { getPengeluaranRincian } from "@/lib/journal";
 import { currentMonth, monthRange } from "@/lib/laporan";
 import { formatRupiah } from "@/lib/format";
+import { MonthNav } from "@/components/month-nav";
 import { KeuanganTabs } from "../tabs";
 
 export const metadata: Metadata = { title: "Rincian Biaya — AkaLink" };
@@ -39,30 +39,13 @@ export default async function RincianPage({
       </div>
       <KeuanganTabs />
 
-      {/* Navigasi bulan */}
-      <div className="flex items-center justify-between rounded-2xl border border-slate-200 bg-white px-2 py-2 dark:border-slate-800 dark:bg-slate-900">
-        <Link
-          href={`/keuangan/rincian?bulan=${mr.prev}`}
-          className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-        >
-          ‹ Sebelumnya
-        </Link>
-        <span className="text-sm font-bold text-slate-900 dark:text-white">
-          {mr.label}
-        </span>
-        {canNext ? (
-          <Link
-            href={`/keuangan/rincian?bulan=${mr.next}`}
-            className="rounded-lg px-3 py-1.5 text-sm font-medium text-slate-600 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-          >
-            Berikutnya ›
-          </Link>
-        ) : (
-          <span className="px-3 py-1.5 text-sm text-slate-300 dark:text-slate-600">
-            Berikutnya ›
-          </span>
-        )}
-      </div>
+      <MonthNav
+        basePath="/keuangan/rincian"
+        label={mr.label}
+        prev={mr.prev}
+        next={mr.next}
+        canNext={canNext}
+      />
 
       {groups.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-sm text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-400">
