@@ -52,7 +52,7 @@ const items: NavItem[] = [
     feature: "promo",
   },
   { label: "Kas & Setoran", href: "/kas", icon: IconCash },
-  { label: "Pengeluaran", href: "/pengeluaran", icon: IconWallet, kasirOnly: true },
+  { label: "Pengeluaran", href: "/pengeluaran", icon: IconWallet },
   { label: "Inventori", href: "/inventori", icon: IconBox },
   { label: "Mesin", href: "/mesin", icon: IconMachine, feature: "self" },
   { label: "Antar-Jemput", href: "/antar-jemput", icon: IconTruck, feature: "antar" },
