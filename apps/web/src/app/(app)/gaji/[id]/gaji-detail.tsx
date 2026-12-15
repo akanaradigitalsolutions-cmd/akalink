@@ -515,6 +515,7 @@ function PayrollDeleteButton({ runId }: { runId: string }) {
       question="Batalkan penggajian? Beban gaji, potongan kasbon & saldo Kas/Bank dikembalikan seperti sebelum penggajian."
       confirmLabel="Ya, batalkan"
       pendingLabel="Membatalkan…"
+      doneLabel="Berhasil dibatalkan ✓"
     />
   );
 }

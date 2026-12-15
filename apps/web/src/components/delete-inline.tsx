@@ -18,6 +18,7 @@ export function DeleteInline({
   question = "Hapus data ini?",
   confirmLabel = "Ya, hapus",
   pendingLabel = "Menghapus…",
+  doneLabel = "Berhasil dihapus ✓",
 }: {
   action: () => Promise<Res>;
   onDone?: () => void;
@@ -25,22 +26,35 @@ export function DeleteInline({
   question?: string;
   confirmLabel?: string;
   pendingLabel?: string;
+  doneLabel?: string;
 }) {
   const [ask, setAsk] = useState(false);
   const [pending, start] = useTransition();
   const [err, setErr] = useState<string>();
+  const [done, setDone] = useState(false);
 
   function run() {
     setErr(undefined);
     start(async () => {
       const res = await action();
       if (res.ok) {
-        onDone?.();
+        // Tampilkan notifikasi sukses sejenak, lalu segarkan daftar
+        // (item akan hilang setelah refresh).
+        setDone(true);
+        setTimeout(() => onDone?.(), 1200);
       } else {
         setAsk(false);
         setErr(res.error);
       }
     });
+  }
+
+  if (done) {
+    return (
+      <span className="text-xs font-semibold text-green-600 dark:text-green-400">
+        {doneLabel}
+      </span>
+    );
   }
 
   if (!ask) {
