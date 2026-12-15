@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatRupiah } from "@/lib/format";
 import { deletePengeluaran, revisePengeluaran } from "@/lib/finance-actions";
+import { DeleteInline } from "@/components/delete-inline";
 
 export type PengeluaranItem = {
   id: string;
@@ -43,23 +44,6 @@ function Row({ p, canManage }: { p: PengeluaranItem; canManage: boolean }) {
   const [editing, setEditing] = useState(false);
   const [val, setVal] = useState(String(p.jumlah));
   const [err, setErr] = useState<string>();
-
-  function hapus() {
-    if (
-      !confirm(
-        `Hapus pengeluaran "${p.keterangan}" (${formatRupiah(
-          p.jumlah,
-        )})? Beban dibatalkan dan saldo ${p.kas} dikembalikan.`,
-      )
-    )
-      return;
-    setErr(undefined);
-    start(async () => {
-      const res = await deletePengeluaran(p.id);
-      if (res.ok) router.refresh();
-      else setErr(res.error);
-    });
-  }
 
   function simpanRevisi() {
     const n = Number(val) || 0;
@@ -129,13 +113,11 @@ function Row({ p, canManage }: { p: PengeluaranItem; canManage: boolean }) {
             >
               Revisi jumlah
             </button>
-            <button
-              onClick={hapus}
-              disabled={pending}
-              className="text-xs font-medium text-slate-400 hover:text-red-600 disabled:opacity-60"
-            >
-              {pending ? "…" : "Hapus"}
-            </button>
+            <DeleteInline
+              action={() => deletePengeluaran(p.id)}
+              onDone={() => router.refresh()}
+              question={`Hapus pengeluaran ini? Beban dibatalkan & saldo ${p.kas} dikembalikan.`}
+            />
           </div>
         )
       )}

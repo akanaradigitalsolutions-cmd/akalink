@@ -11,6 +11,7 @@ import {
   setEmployeeStart,
   runPayroll,
 } from "@/lib/salary-actions";
+import { DeleteInline } from "@/components/delete-inline";
 import type { AdvanceDetail, EmployeeGajiDetail } from "@/lib/salary";
 
 const BULAN = [
@@ -506,33 +507,15 @@ function PayrollHistory({ detail }: { detail: EmployeeGajiDetail }) {
 
 function PayrollDeleteButton({ runId }: { runId: string }) {
   const router = useRouter();
-  const [pending, start] = useTransition();
-  const [err, setErr] = useState<string>();
-  function batal() {
-    if (
-      !confirm(
-        "Batalkan penggajian ini? Beban gaji, potongan kasbon, dan saldo Kas/Bank akan dikembalikan seperti sebelum penggajian.",
-      )
-    )
-      return;
-    setErr(undefined);
-    start(async () => {
-      const res = await deletePayrollRun(runId);
-      if (res.ok) router.refresh();
-      else setErr(res.error);
-    });
-  }
   return (
-    <div className="flex flex-col items-end gap-0.5">
-      <button
-        onClick={batal}
-        disabled={pending}
-        className="font-medium text-slate-400 hover:text-red-600 disabled:opacity-60"
-      >
-        {pending ? "…" : "Batalkan"}
-      </button>
-      {err && <span className="text-[10px] text-red-600">{err}</span>}
-    </div>
+    <DeleteInline
+      action={() => deletePayrollRun(runId)}
+      onDone={() => router.refresh()}
+      label="Batalkan"
+      question="Batalkan penggajian? Beban gaji, potongan kasbon & saldo Kas/Bank dikembalikan seperti sebelum penggajian."
+      confirmLabel="Ya, batalkan"
+      pendingLabel="Membatalkan…"
+    />
   );
 }
 
@@ -670,15 +653,6 @@ function AdvanceCard({ a }: { a: AdvanceDetail }) {
       } else setMsg(res.error);
     });
   }
-  function hapus() {
-    if (!confirm("Hapus kasbon ini beserta jurnalnya?")) return;
-    start(async () => {
-      const res = await deleteAdvance(a.id);
-      if (!res.ok) setMsg(res.error);
-      else router.refresh();
-    });
-  }
-
   return (
     <div
       className={`rounded-2xl border bg-white p-4 dark:bg-slate-900 ${
@@ -750,13 +724,15 @@ function AdvanceCard({ a }: { a: AdvanceDetail }) {
         >
           {open ? "− Tutup" : `Riwayat & pengembalian (${a.payments.length})`}
         </button>
-        <button
-          onClick={hapus}
-          disabled={pending}
-          className="text-xs font-medium text-slate-400 hover:text-red-600 disabled:opacity-60"
-        >
-          Hapus
-        </button>
+        <DeleteInline
+          action={() => deleteAdvance(a.id)}
+          onDone={() => router.refresh()}
+          question={
+            labelAkun(a.sumberAkun)
+              ? `Hapus kasbon? Uang kembali ke ${labelAkun(a.sumberAkun)}.`
+              : "Hapus kasbon? Uang kembali ke sumbernya."
+          }
+        />
       </div>
 
       {open && (
