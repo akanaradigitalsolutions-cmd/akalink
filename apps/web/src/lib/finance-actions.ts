@@ -7,6 +7,8 @@ import {
   journalEntries,
   journalLines,
   chartOfAccounts,
+  approvals,
+  employees,
 } from "@akalink/db";
 import {
   getSessionUser,
@@ -16,7 +18,9 @@ import {
 import { seedDefaultCoaIfEmpty, ensureExpenseCoa } from "@/lib/coa";
 import { postJournal } from "@/lib/journal";
 
-export type FinanceResult = { ok: true } | { ok: false; error: string };
+export type FinanceResult =
+  | { ok: true; pending?: boolean }
+  | { ok: false; error: string };
 
 type FinanceInput = {
   jenis: string;
@@ -43,10 +47,11 @@ export async function catatKeuangan(
   const keterangan = String(input.keterangan ?? "").trim();
   const tanggal = input.tanggal ? new Date(String(input.tanggal)) : new Date();
   const jenis = String(input.jenis);
+  const isOwner = getRoleFromUser(user) === "owner";
 
   // Kasir hanya boleh mencatat Pengeluaran (biaya). Setoran modal, prive, dan
   // transfer kas tetap khusus pemilik — dibatasi di sisi server (bukan hanya UI).
-  if (getRoleFromUser(user) !== "owner" && jenis !== "pengeluaran") {
+  if (!isOwner && jenis !== "pengeluaran") {
     return {
       ok: false,
       error: "Hanya pemilik yang dapat mencatat transaksi ini.",
@@ -102,6 +107,38 @@ export async function catatKeuangan(
     refType = "transfer";
   } else {
     return { ok: false, error: "Jenis transaksi tidak dikenal." };
+  }
+
+  // Pengeluaran yang diajukan KASIR butuh persetujuan pemilik dulu — tidak
+  // langsung tercatat. Simpan sebagai permintaan; dicatat saat disetujui.
+  if (jenis === "pengeluaran" && !isOwner) {
+    const db = getDb();
+    const [emp] = await db
+      .select({ id: employees.id, nama: employees.nama })
+      .from(employees)
+      .where(
+        and(eq(employees.authUserId, user.id), eq(employees.tenantId, tenantId)),
+      )
+      .limit(1);
+    await db.insert(approvals).values({
+      tenantId,
+      tipe: "pengeluaran",
+      judul: `Pengeluaran: ${ket}`,
+      nominal: Math.round(jumlah),
+      payload: {
+        akunBebanKode: String(input.akunBebanKode ?? ""),
+        kasKode: String(input.kasKode ?? ""),
+        jumlah: Math.round(jumlah),
+        keterangan: ket,
+        tanggal: tanggal.toISOString(),
+      },
+      status: "pending",
+      requestedBy: emp?.id ?? null,
+      requestedByNama: emp?.nama ?? user.email ?? null,
+    });
+    revalidatePath("/dashboard");
+    revalidatePath("/pengeluaran");
+    return { ok: true, pending: true };
   }
 
   try {

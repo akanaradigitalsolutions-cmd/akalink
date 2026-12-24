@@ -67,7 +67,12 @@ export function PengeluaranForm({
         kasKode,
       });
       if (res.ok) {
-        setMsg({ ok: true, text: "Pengeluaran tersimpan ✓" });
+        setMsg({
+          ok: true,
+          text: res.pending
+            ? "Terkirim — menunggu persetujuan pemilik ⏳"
+            : "Pengeluaran tersimpan ✓",
+        });
         setJumlah("");
         setKeterangan("");
         router.refresh();
@@ -136,7 +141,7 @@ export function PengeluaranForm({
           disabled={pending || noData}
           className="rounded-lg bg-brand-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
         >
-          {pending ? "Menyimpan…" : "Simpan Pengeluaran"}
+          {pending ? "Menyimpan…" : canAdd ? "Simpan Pengeluaran" : "Ajukan Pengeluaran"}
         </button>
         {msg && (
           <span
@@ -148,6 +153,13 @@ export function PengeluaranForm({
           </span>
         )}
       </div>
+
+      {!canAdd && (
+        <p className="mt-3 text-xs text-slate-500 dark:text-slate-400">
+          ⏳ Pengeluaran yang Anda ajukan diteruskan ke pemilik untuk disetujui
+          dulu sebelum tercatat.
+        </p>
+      )}
 
       {noData && (
         <p className="mt-3 text-xs text-amber-600 dark:text-amber-400">

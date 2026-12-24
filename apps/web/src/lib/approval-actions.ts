@@ -9,6 +9,7 @@ import {
   getRoleFromUser,
 } from "@/lib/auth";
 import { executeBuyStock, type BuyStockPayload } from "@/lib/inventory-core";
+import { executePengeluaran } from "@/lib/finance-core";
 
 export type ApprovalResult = { ok: true } | { ok: false; error: string };
 
@@ -52,6 +53,22 @@ export async function approveApproval(id: string): Promise<ApprovalResult> {
       },
     );
     if (!res.ok) return res;
+  } else if (req.tipe === "pengeluaran") {
+    const p = (req.payload ?? {}) as {
+      akunBebanKode?: string;
+      kasKode?: string;
+      jumlah?: number;
+      keterangan?: string;
+      tanggal?: string;
+    };
+    const res = await executePengeluaran(c.tenantId, {
+      akunBebanKode: String(p.akunBebanKode ?? ""),
+      kasKode: String(p.kasKode ?? ""),
+      jumlah: Number(p.jumlah ?? 0),
+      keterangan: p.keterangan ?? undefined,
+      tanggal: p.tanggal ?? undefined,
+    });
+    if (!res.ok) return res;
   } else {
     return { ok: false, error: "Tipe permintaan tidak dikenal." };
   }
@@ -74,9 +91,16 @@ export async function approveApproval(id: string): Promise<ApprovalResult> {
 
   revalidatePath("/dashboard");
   revalidatePath("/inventori");
-  // Pembelian yang disetujui mengurangi kas → segarkan Kas & Setoran.
+  // Yang disetujui mengubah kas/beban → segarkan Kas & Setoran + laporan.
   revalidatePath("/kas");
+  revalidatePath("/pengeluaran");
   revalidatePath("/keuangan/neraca");
+  revalidatePath("/keuangan/laba-rugi");
+  revalidatePath("/keuangan/jurnal");
+  revalidatePath("/keuangan/buku-besar");
+  revalidatePath("/keuangan/rincian");
+  revalidatePath("/keuangan/mutasi");
+  revalidatePath("/laporan/arus-kas");
   return { ok: true };
 }
 
