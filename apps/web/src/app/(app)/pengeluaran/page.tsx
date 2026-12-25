@@ -7,9 +7,11 @@ import {
 } from "@/lib/auth";
 import { getExpensePicker } from "@/lib/expense";
 import { getPengeluaran } from "@/lib/journal";
+import { getPendingExpenseApprovals } from "@/lib/approvals";
 import { currentMonth, monthRange } from "@/lib/laporan";
 import { formatDateTime } from "@/lib/format";
 import { MonthNav } from "@/components/month-nav";
+import { ApprovalsPanel } from "../dashboard/approvals-panel";
 import { PengeluaranForm } from "./pengeluaran-form";
 import { PengeluaranList } from "./pengeluaran-list";
 
@@ -32,7 +34,10 @@ export default async function PengeluaranPage({
   const { groups, kas } = await getExpensePicker(tenantId);
   const canAdd = getRoleFromUser(user) === "owner";
 
-  const terbaru = await getPengeluaran(tenantId, 500, mr.dari, mr.sampai);
+  const [terbaru, pendingApprovals] = await Promise.all([
+    getPengeluaran(tenantId, 500, mr.dari, mr.sampai),
+    getPendingExpenseApprovals(tenantId),
+  ]);
 
   return (
     <div className="mx-auto flex max-w-3xl flex-col gap-6">
@@ -47,6 +52,19 @@ export default async function PengeluaranPage({
       </div>
 
       <PengeluaranForm kas={kas} groups={groups} canAdd={canAdd} />
+
+      {pendingApprovals.length > 0 && (
+        <ApprovalsPanel
+          approvals={pendingApprovals}
+          isOwner={canAdd}
+          title={`Pengeluaran Menunggu Persetujuan (${pendingApprovals.length})`}
+          subtitle={
+            canAdd
+              ? "Diajukan staf — setujui agar tercatat ke pembukuan, atau tolak."
+              : "Pengajuan Anda menunggu persetujuan pemilik."
+          }
+        />
+      )}
 
       <div>
         <h2 className="mb-3 text-sm font-semibold text-slate-700 dark:text-slate-200">
