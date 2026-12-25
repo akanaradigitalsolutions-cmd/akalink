@@ -9,9 +9,13 @@ import type { ApprovalRow } from "@/lib/approvals";
 export function ApprovalsPanel({
   approvals,
   isOwner,
+  title,
+  subtitle,
 }: {
   approvals: ApprovalRow[];
   isOwner: boolean;
+  title?: string;
+  subtitle?: string;
 }) {
   const router = useRouter();
   const [busy, start] = useTransition();
@@ -24,14 +28,16 @@ export function ApprovalsPanel({
         </span>
         <div>
           <h3 className="text-sm font-semibold text-blue-900 dark:text-blue-200">
-            {isOwner
-              ? `Permintaan Persetujuan (${approvals.length})`
-              : `Menunggu Persetujuan (${approvals.length})`}
+            {title ??
+              (isOwner
+                ? `Permintaan Persetujuan (${approvals.length})`
+                : `Menunggu Persetujuan (${approvals.length})`)}
           </h3>
           <p className="text-xs text-blue-700/90 dark:text-blue-400/90">
-            {isOwner
-              ? "Aksi staf yang perlu persetujuan Anda (mis. pembelian stok)."
-              : "Permintaan Anda menunggu persetujuan pemilik."}
+            {subtitle ??
+              (isOwner
+                ? "Aksi staf yang perlu persetujuan Anda (mis. pembelian stok)."
+                : "Permintaan Anda menunggu persetujuan pemilik.")}
           </p>
         </div>
       </div>
